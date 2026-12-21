@@ -116,6 +116,7 @@ export interface CategorieDepense {
   id?: number;
   nom: string;
   sens?: SensOperation;
+  impactBenefice?: boolean;
   necessiteMouvementCaisse?: boolean;
   necessiteClient?: boolean;
   agenceId?: number;
@@ -273,6 +274,9 @@ export interface Restitution {
 }
 
 export interface Depense {
+  annuleeLe?: string;
+  motifAnnulation?: string;
+  annuleeParId?: number;
   id?: number;
   agenceId: number;
   dateDepense?: string;
@@ -349,6 +353,7 @@ export interface Dashboard {
   topAgents: { agentId: number; nom: string; code: string; montant: number }[];
   evolutionCollectes: { date: string; montant: number }[];
   montantCommissionsPeriode?: number;
+  montantRevenusPeriode?: number;
   montantDepensesPeriode?: number;
   montantOperationsEntree?: number;
   montantOperationsSortie?: number;

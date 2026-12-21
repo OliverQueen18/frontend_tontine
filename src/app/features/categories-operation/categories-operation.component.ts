@@ -21,6 +21,7 @@ export class CategoriesOperationComponent implements OnInit {
   formSens: SensOperation = 'SORTIE';
   formNecessiteMouvementCaisse = true;
   formNecessiteClient = false;
+  formImpact = true;
   filterSens: SensOperation | '' = '';
   message = signal('');
 
@@ -79,6 +80,7 @@ export class CategoriesOperationComponent implements OnInit {
     this.api.createCategorieDepense(nom, this.formSens, {
       necessiteMouvementCaisse: this.formNecessiteMouvementCaisse,
       necessiteClient: this.formNecessiteClient,
+      impactBenefice: this.formImpact,
       agenceId: this.scopedAgenceId
     }).subscribe({
       next: () => {
@@ -87,6 +89,20 @@ export class CategoriesOperationComponent implements OnInit {
         this.load();
       },
       error: e => this.message.set(e?.error?.message || 'Erreur')
+    });
+  }
+
+  modifierImpact(c: CategorieDepense): void {
+    if (!c.id) return;
+    const actif = c.impactBenefice === false;
+    const effet = actif ? (c.sens === 'ENTREE' ? 'un revenu' : 'une charge') : 'une opération neutre';
+    if (!confirm(`Classer « ${c.nom} » comme ${effet} pour toutes les agences, y compris les opérations passées ?`)) return;
+    this.api.modifierImpactBenefice(c.id, actif).subscribe({
+      next: () => {
+        this.message.set('Impact sur le bénéfice mis à jour pour toutes les agences.');
+        this.load();
+      },
+      error: e => this.message.set(e?.error?.message || 'Modification impossible')
     });
   }
 
@@ -138,5 +154,6 @@ export class CategoriesOperationComponent implements OnInit {
     this.formSens = 'SORTIE';
     this.formNecessiteMouvementCaisse = true;
     this.formNecessiteClient = false;
+    this.formImpact = true;
   }
 }

@@ -173,40 +173,30 @@ export class DashboardComponent implements OnInit {
         }]
       },
       options: {
-        ...this.baseOptions('bar'),
+        ...this.baseOptions('horizontal'),
         indexAxis: 'y' as const,
         plugins: {
-          ...this.baseOptions('bar').plugins,
+          ...this.baseOptions('horizontal').plugins,
           legend: { display: false }
         }
       }
     };
   }
 
-  private buildFinanceChart(d: Dashboard): ChartConfiguration<'doughnut'> {
-    const commissions = Number(d.montantCommissionsPeriode) || 0;
-    const depenses = Number(d.montantDepensesPeriode) || 0;
+  private buildFinanceChart(d: Dashboard): ChartConfiguration {
     const benefice = Number(d.beneficeGlobal) || 0;
-    const base = this.baseOptions('doughnut');
-
     return {
-      type: 'doughnut',
+      type: 'bar',
       data: {
-        labels: ['Commissions', 'Dépenses', 'Bénéfice net'],
+        labels: ['Commissions', 'Autres revenus', 'Charges', benefice < 0 ? 'Perte' : 'Bénéfice'],
         datasets: [{
-          data: [commissions, depenses, Math.max(0, benefice)],
-          backgroundColor: ['#2563eb', '#dc2626', '#1a5632'],
-          borderWidth: 2,
-          borderColor: '#fff',
-          hoverOffset: 6
+          data: [Number(d.montantCommissionsPeriode) || 0, Number(d.montantRevenusPeriode) || 0,
+            -(Number(d.montantDepensesPeriode) || 0), benefice],
+          backgroundColor: ['#2563eb', '#0d9488', '#dc2626', benefice < 0 ? '#b91c1c' : '#1a5632'],
+          borderRadius: 6
         }]
       },
-      options: {
-        responsive: base.responsive,
-        maintainAspectRatio: base.maintainAspectRatio,
-        cutout: '62%',
-        plugins: base.plugins
-      }
+      options: this.baseOptions('bar')
     };
   }
 
@@ -217,7 +207,7 @@ export class DashboardComponent implements OnInit {
     return {
       type: 'bar',
       data: {
-        labels: ['Entrées caisse', 'Sorties caisse'],
+        labels: ['Entrées', 'Sorties'],
         datasets: [{
           label: 'Montant',
           data: [entree, sortie],
@@ -236,14 +226,14 @@ export class DashboardComponent implements OnInit {
     };
   }
 
-  private baseOptions(type: 'line' | 'bar' | 'doughnut') {
-    const isCircular = type === 'doughnut';
+  private baseOptions(type: 'line' | 'bar' | 'horizontal') {
+    const horizontal = type === 'horizontal';
     return {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
         legend: {
-          display: isCircular,
+          display: false,
           position: 'bottom' as const,
           labels: { boxWidth: 12, padding: 14, font: { size: 12 } }
         },
@@ -255,7 +245,7 @@ export class DashboardComponent implements OnInit {
                 value = ctx.parsed;
               } else if (ctx.parsed && typeof ctx.parsed === 'object') {
                 const p = ctx.parsed as { x?: number; y?: number };
-                value = Number(p.x ?? p.y ?? 0);
+                value = Number((horizontal ? p.x : p.y) ?? 0);
               }
               const label = ctx.label || ctx.dataset?.label || '';
               return `${label}: ${this.formatFcfa(value)}`;
@@ -263,7 +253,7 @@ export class DashboardComponent implements OnInit {
           }
         }
       },
-      scales: isCircular ? undefined : {
+      scales: {
         x: {
           grid: { display: false },
           ticks: { font: { size: 11 }, maxRotation: 45 }

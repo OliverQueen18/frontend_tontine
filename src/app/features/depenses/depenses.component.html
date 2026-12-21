@@ -26,11 +26,12 @@
 <div class="card table-card">
   <table>
     <thead>
-      <tr><th>Date</th><th>Catégorie</th><th>Sens</th><th>Client</th><th>Montant</th><th>Observation</th><th>Statut</th><th></th></tr>
+      <tr>@if (superAdmin) { <th>Agence</th> }<th>Date</th><th>Catégorie</th><th>Sens</th><th>Client</th><th>Montant</th><th>Observation</th><th>Statut</th><th></th></tr>
     </thead>
     <tbody>
       @for (d of depenses(); track d.id) {
         <tr>
+          @if (superAdmin) { <td>{{ agenceNom(d.agenceId) }}</td> }
           <td>{{ d.dateDepense | date:'dd/MM/yyyy' }}</td>
           <td>{{ d.categorie }}</td>
           <td>
@@ -40,16 +41,25 @@
           <td><span class="amount-cell"><span class="currency">FCFA</span> {{ formatMontant(d.montant) }}</span></td>
           <td>{{ d.observation || '—' }}</td>
           <td>
-            <span class="badge" [class.badge-success]="d.validee">{{ d.validee ? 'Validée' : 'En attente' }}</span>
+            <span class="badge" [class.badge-success]="d.validee">{{ d.annuleeLe ? 'Annulée' : d.validee ? 'Validée' : 'En attente' }}</span>
           </td>
           <td>
-            @if (!d.validee) {
+            @if (!d.validee && !d.annuleeLe) {
               <button type="button" class="btn btn-primary btn-sm" (click)="valider(d)" [disabled]="caisseBloquee">Valider</button>
+              @if (gestion) {
+                <button type="button" class="btn btn-secondary btn-sm" (click)="modifier(d)" [disabled]="caisseBloquee">Modifier</button>
+                <button type="button" class="btn btn-danger btn-sm" (click)="supprimer(d)">Supprimer</button>
+              }
+            }
+            @if (d.annuleeLe) {
+              <small>{{ d.annuleeLe | date:'dd/MM/yyyy HH:mm' }} · {{ d.motifAnnulation }}</small>
+            } @else if (gestion) {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="annuler(d)">Annuler</button>
             }
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="8">Aucune opération</td></tr>
+        <tr><td [attr.colspan]="superAdmin ? 9 : 8">Aucune opération</td></tr>
       }
     </tbody>
   </table>
@@ -58,8 +68,20 @@
 @if (showForm) {
   <div class="modal-backdrop" (click)="showForm=false">
     <div class="modal" (click)="$event.stopPropagation()">
-      <h3>Nouvelle opération</h3>
+      <h3>{{ form.id ? 'Modifier l’opération' : 'Nouvelle opération' }}</h3>
+      @if (message()) { <div class="alert alert-info">{{ message() }}</div> }
       <form (ngSubmit)="save()" class="form-grid">
+        @if (superAdmin) {
+          <label class="full-width">Agence
+            <select [(ngModel)]="form.agenceId" name="agence" [disabled]="!!form.id" (ngModelChange)="changerAgence()">
+              <option [ngValue]="0" disabled>Choisir une agence</option>
+              @for (a of agences(); track a.id) { <option [ngValue]="a.id">{{ a.nom }}</option> }
+            </select>
+          </label>
+        }
+        <label>Date
+          <input type="date" [(ngModel)]="form.dateDepense" name="dateDepense" />
+        </label>
         <label>Catégorie
           <select [(ngModel)]="form.categorie" name="categorie" required (ngModelChange)="onCategoryChange()">
             @for (c of categories(); track c.id) {
@@ -70,6 +92,7 @@
 
         @if (selectedCategory(); as cat) {
           <div class="category-hints full-width">
+            <span class="hint-badge">{{ cat.impactBenefice === false ? 'Neutre' : cat.sens === 'ENTREE' ? 'Revenu' : 'Charge' }}</span>
             @if (cat.necessiteMouvementCaisse ?? true) {
               <span class="hint-badge">Mouvement caisse à la validation</span>
             } @else {
@@ -105,7 +128,7 @@
 
         <div class="modal-actions full-width">
           <button type="button" class="btn btn-secondary" (click)="showForm=false">Annuler</button>
-          <button class="btn btn-primary" type="submit">Enregistrer</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!selectedCategory() || !form.agenceId || !(form.montant > 0)">Enregistrer</button>
         </div>
       </form>
     </div>

@@ -2,7 +2,7 @@
   <div>
     <h1>Simulateur</h1>
     <p>
-      Estime le bénéfice agence et la commission administrateur sur une période,
+      Estime les commissions brutes de l’agence et la commission administrateur sur une période,
       à partir des mises journalières des clients actifs.
     </p>
   </div>
@@ -71,7 +71,7 @@
       <strong>{{ r.totalCollectesSimulees | fcfa }}</strong>
     </div>
     <div class="kpi success">
-      <span>Bénéfice agence</span>
+      <span>Commissions brutes</span>
       <strong>{{ r.beneficeAgence | fcfa }}</strong>
     </div>
     <div class="kpi warn">
@@ -82,7 +82,7 @@
 
   <p class="hint">
     Hypothèse : chaque client actif paie sa mise chaque jour de la période
-    (collecte = mise × {{ r.nombreJours }} j). Le bénéfice agence est la somme des
+    (collecte = mise × {{ r.nombreJours }} j). Les commissions brutes excluent les autres revenus et les charges. Elles correspondent aux
     commissions grille (ou taux) calculées selon la mise journalière de chaque client.
     La commission admin = collectes simulées × taux commission admin.
   </p>
@@ -97,7 +97,7 @@
               <th>Agence</th>
               <th>Clients</th>
               <th>Collectes simulées</th>
-              <th>Bénéfice agence</th>
+              <th>Commissions brutes</th>
               <th>Commission admin</th>
             </tr>
           </thead>

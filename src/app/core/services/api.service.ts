@@ -202,16 +202,21 @@ export class ApiService {
   createCategorieDepense(
     nom: string,
     sens: SensOperation = 'SORTIE',
-    options?: { necessiteMouvementCaisse?: boolean; necessiteClient?: boolean; agenceId?: number | null }
+    options?: { impactBenefice?: boolean; necessiteMouvementCaisse?: boolean; necessiteClient?: boolean; agenceId?: number | null }
   ): Observable<CategorieDepense> {
     const body: Record<string, unknown> = {
       nom,
       sens,
+      impactBenefice: options?.impactBenefice ?? true,
       necessiteMouvementCaisse: options?.necessiteMouvementCaisse ?? true,
       necessiteClient: options?.necessiteClient ?? false
     };
     if (options?.agenceId != null) body['agenceId'] = options.agenceId;
     return this.http.post<CategorieDepense>(`${this.base}/referentiels/categories-depenses`, body);
+  }
+
+  modifierImpactBenefice(id: number, actif: boolean): Observable<void> {
+    return this.http.patch<void>(`${this.base}/referentiels/categories-depenses/${id}/impact-benefice`, {}, { params: { actif } });
   }
 
   desactiverCategorieDepense(id: number, agenceId?: number | null): Observable<CategorieDepense> {
@@ -422,6 +427,18 @@ export class ApiService {
 
   createDepense(dto: Depense): Observable<Depense> {
     return this.http.post<Depense>(`${this.base}/depenses`, dto);
+  }
+
+  modifierDepense(id: number, operation: Depense): Observable<Depense> {
+    return this.http.put<Depense>(`${this.base}/depenses/${id}`, operation);
+  }
+
+  supprimerDepense(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/depenses/${id}`);
+  }
+
+  annulerDepense(id: number, motif: string): Observable<Depense> {
+    return this.http.patch<Depense>(`${this.base}/depenses/${id}/annuler`, { motif });
   }
 
   validerDepense(id: number): Observable<Depense> {

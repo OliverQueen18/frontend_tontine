@@ -46,6 +46,7 @@
       <tr>
         <th>Catégorie</th>
         <th>Sens</th>
+        <th>Bénéfice</th>
         <th>Caisse</th>
         <th>Client</th>
         <th>Statut</th>
@@ -58,6 +59,14 @@
           <td><strong>{{ c.nom }}</strong></td>
           <td>
             <span class="sens-badge" [ngClass]="sensClass(c.sens)">{{ sensLabel(c.sens) }}</span>
+          </td>
+          <td>
+            {{ c.impactBenefice === false ? 'Neutre' : c.sens === 'ENTREE' ? 'Revenu' : 'Charge' }}
+            @if (isSuperAdmin) {
+              <button type="button" class="btn btn-secondary btn-sm" (click)="modifierImpact(c)">
+                {{ c.impactBenefice === false ? 'Inclure' : 'Neutraliser' }}
+              </button>
+            }
           </td>
           <td>{{ ouiNon(c.necessiteMouvementCaisse ?? true) }}</td>
           <td>{{ ouiNon(c.necessiteClient) }}</td>
@@ -77,7 +86,7 @@
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="6" class="empty-cell">Aucune catégorie.</td></tr>
+        <tr><td colspan="7" class="empty-cell">Aucune catégorie.</td></tr>
       }
     </tbody>
   </table>
@@ -112,6 +121,10 @@
         <label class="checkbox-label">
           <input type="checkbox" [(ngModel)]="formNecessiteClient" name="formClient" />
           Client requis
+        </label>
+        <label class="checkbox-label full-width">
+          <input type="checkbox" [(ngModel)]="formImpact" name="formImpact" />
+          Impact sur le bénéfice ({{ !formImpact ? 'neutre' : formSens === 'ENTREE' ? 'revenu' : 'charge' }})
         </label>
         <div class="modal-actions full-width">
           <button type="button" class="btn btn-secondary" (click)="closeForm()">Annuler</button>

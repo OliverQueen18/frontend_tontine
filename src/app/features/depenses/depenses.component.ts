@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { CaisseOuverteService } from '../../core/services/caisse-ouverte.service';
-import { CategorieDepense, Client, Depense, SensOperation } from '../../core/models/models';
+import { Agence, CategorieDepense, Client, Depense, SensOperation } from '../../core/models/models';
 
 @Component({
   selector: 'app-depenses',
@@ -15,6 +15,14 @@ import { CategorieDepense, Client, Depense, SensOperation } from '../../core/mod
   styleUrl: './depenses.component.scss'
 })
 export class DepensesComponent implements OnInit {
+  agences = signal<Agence[]>([]);
+  get superAdmin(): boolean { return this.auth.hasRole('SUPER_ADMIN'); }
+  get gestion(): boolean { return this.auth.hasRole('SUPER_ADMIN', 'ADMIN_AGENCE'); }
+
+  agenceNom(id: number): string {
+    return this.agences().find(a => a.id === id)?.nom ?? '#' + id;
+  }
+
   depenses = signal<Depense[]>([]);
   categories = signal<CategorieDepense[]>([]);
   clients = signal<Client[]>([]);
@@ -37,9 +45,9 @@ export class DepensesComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.caisseOuverte.check();
+    this.caisseOuverte.check().subscribe();
+    if (this.superAdmin) this.api.getAgences().subscribe(a => this.agences.set(a));
     this.load();
-    this.loadCategories();
   }
 
   load(): void {
@@ -48,10 +56,11 @@ export class DepensesComponent implements OnInit {
   }
 
   loadCategories(): void {
-    const agenceId = this.auth.agenceId();
+    const agenceId = this.form.agenceId;
     if (!agenceId) return;
     this.api.getCategoriesDepenses(agenceId, true).subscribe({
       next: cats => {
+        if (this.form.agenceId !== agenceId) return;
         this.categories.set(cats);
         if (cats.length && !this.form.categorie) {
           this.form.categorie = cats[0].nom;
@@ -61,9 +70,9 @@ export class DepensesComponent implements OnInit {
   }
 
   loadClients(): void {
-    const agenceId = this.auth.agenceId();
+    const agenceId = this.form.agenceId;
     if (!agenceId) return;
-    this.api.getClients(undefined, agenceId).subscribe(c => this.clients.set(c));
+    this.api.getClients(undefined, agenceId).subscribe(c => { if (this.form.agenceId === agenceId) this.clients.set(c); });
   }
 
   openCreate(): void {
@@ -73,10 +82,49 @@ export class DepensesComponent implements OnInit {
     }
     this.form = this.empty();
     if (this.auth.agenceId()) this.form.agenceId = this.auth.agenceId()!;
-    const first = this.categories()[0];
-    if (first) this.form.categorie = first.nom;
-    this.loadClients();
+    this.changerAgence();
     this.showForm = true;
+  }
+
+  changerAgence(): void {
+    this.form.categorie = '';
+    this.form.clientId = undefined;
+    this.chargerFormulaire();
+  }
+
+  private chargerFormulaire(): void {
+    this.categories.set([]);
+    this.clients.set([]);
+    this.loadCategories();
+    this.loadClients();
+  }
+
+  modifier(d: Depense): void {
+    this.form = { ...d };
+    this.chargerFormulaire();
+    this.showForm = true;
+  }
+
+  supprimer(d: Depense): void {
+    if (!d.id || !confirm(`Supprimer définitivement l’opération n° ${d.id} de ${this.formatMontant(d.montant)} FCFA ?`)) return;
+    this.api.supprimerDepense(d.id).subscribe({
+      next: () => { this.message.set('Opération supprimée.'); this.load(); },
+      error: err => this.message.set(err?.error?.message || 'Suppression impossible')
+    });
+  }
+
+  annuler(d: Depense): void {
+    if (!d.id) return;
+    const motif = prompt(`Annuler l’opération n° ${d.id} de ${this.formatMontant(d.montant)} FCFA ? Le mouvement éventuel sera inversé dans la caisse du jour. Motif obligatoire (255 caractères maximum)`)?.trim();
+    if (!motif) return;
+    if (motif.length > 255) {
+      this.message.set('Le motif dépasse 255 caractères.');
+      return;
+    }
+    this.api.annulerDepense(d.id, motif).subscribe({
+      next: () => { this.message.set('Opération annulée.'); this.load(); },
+      error: err => this.message.set(err?.error?.message || 'Annulation impossible')
+    });
   }
 
   onCategoryChange(): void {
@@ -91,7 +139,9 @@ export class DepensesComponent implements OnInit {
       this.message.set('Veuillez sélectionner un client pour cette catégorie');
       return;
     }
-    this.api.createDepense(this.form).subscribe({
+    if (!cat || !this.form.agenceId || !(this.form.montant > 0)) return;
+    const request = this.form.id ? this.api.modifierDepense(this.form.id, this.form) : this.api.createDepense(this.form);
+    request.subscribe({
       next: () => {
         this.showForm = false;
         this.message.set('Opération enregistrée');
@@ -109,7 +159,7 @@ export class DepensesComponent implements OnInit {
     }
     this.api.validerDepense(d.id).subscribe({
       next: () => {
-        this.message.set(this.validationSuccessMessage(d.categorie));
+        this.message.set('Opération validée.');
         this.load();
       },
       error: err => this.message.set(err?.error?.message || 'Erreur')
@@ -135,14 +185,6 @@ export class DepensesComponent implements OnInit {
   formatMontant(value: number | null | undefined): string {
     if (value == null) return '—';
     return new Intl.NumberFormat('fr-FR').format(value);
-  }
-
-  validationSuccessMessage(categorieNom: string): string {
-    const cat = this.categoryByName(categorieNom);
-    if (cat?.necessiteMouvementCaisse === false) {
-      return 'Opération validée (sans mouvement de caisse)';
-    }
-    return 'Opération validée et passée en caisse';
   }
 
   private empty(): Depense {
