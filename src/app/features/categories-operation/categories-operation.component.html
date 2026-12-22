@@ -62,7 +62,7 @@
           </td>
           <td>
             {{ c.impactBenefice === false ? 'Neutre' : c.sens === 'ENTREE' ? 'Revenu' : 'Charge' }}
-            @if (isSuperAdmin) {
+            @if (isSuperAdmin && !c.impactObligatoire) {
               <button type="button" class="btn btn-secondary btn-sm" (click)="modifierImpact(c)">
                 {{ c.impactBenefice === false ? 'Inclure' : 'Neutraliser' }}
               </button>
@@ -106,16 +106,16 @@
       </header>
       <form (ngSubmit)="saveCategory()" class="form-grid modal-body">
         <label class="full-width">Nom
-          <input [(ngModel)]="formNom" name="formNom" required placeholder="Ex. Carburant, Remboursement…" />
+          <input [(ngModel)]="formNom" (ngModelChange)="appliquerRegle($event)" name="formNom" required placeholder="Ex. Carburant, Remboursement…" />
         </label>
         <label>Sens
-          <select [(ngModel)]="formSens" name="formSens">
+          <select [(ngModel)]="formSens" name="formSens" [disabled]="impactObligatoire">
             <option value="SORTIE">Sortie (décaissement)</option>
             <option value="ENTREE">Entrée (encaissement)</option>
           </select>
         </label>
         <label class="checkbox-label">
-          <input type="checkbox" [(ngModel)]="formNecessiteMouvementCaisse" name="formMouvement" />
+          <input type="checkbox" [(ngModel)]="formNecessiteMouvementCaisse" name="formMouvement" [disabled]="impactObligatoire" />
           Mouvement de caisse requis
         </label>
         <label class="checkbox-label">
@@ -123,7 +123,7 @@
           Client requis
         </label>
         <label class="checkbox-label full-width">
-          <input type="checkbox" [(ngModel)]="formImpact" name="formImpact" />
+          <input type="checkbox" [(ngModel)]="formImpact" name="formImpact" [disabled]="impactObligatoire" />
           Impact sur le bénéfice ({{ !formImpact ? 'neutre' : formSens === 'ENTREE' ? 'revenu' : 'charge' }})
         </label>
         <div class="modal-actions full-width">

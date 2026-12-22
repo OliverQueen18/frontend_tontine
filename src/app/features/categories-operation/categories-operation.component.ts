@@ -22,6 +22,7 @@ export class CategoriesOperationComponent implements OnInit {
   formNecessiteMouvementCaisse = true;
   formNecessiteClient = false;
   formImpact = true;
+  impactObligatoire = false;
   filterSens: SensOperation | '' = '';
   message = signal('');
 
@@ -72,6 +73,16 @@ export class CategoriesOperationComponent implements OnInit {
   closeForm(): void {
     this.showForm = false;
     this.resetForm();
+  }
+
+  appliquerRegle(nom: string): void {
+    const categorie = nom.trim().toLowerCase();
+    this.impactObligatoire = ['crédit / prêt', 'crédit', 'prêt', 'remboursement'].includes(categorie);
+    if (this.impactObligatoire) {
+      this.formSens = categorie === 'remboursement' ? 'ENTREE' : 'SORTIE';
+      this.formImpact = true;
+      this.formNecessiteMouvementCaisse = true;
+    }
   }
 
   saveCategory(): void {
@@ -151,6 +162,7 @@ export class CategoriesOperationComponent implements OnInit {
 
   private resetForm(): void {
     this.formNom = '';
+    this.impactObligatoire = false;
     this.formSens = 'SORTIE';
     this.formNecessiteMouvementCaisse = true;
     this.formNecessiteClient = false;

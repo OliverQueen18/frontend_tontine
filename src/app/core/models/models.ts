@@ -117,6 +117,7 @@ export interface CategorieDepense {
   nom: string;
   sens?: SensOperation;
   impactBenefice?: boolean;
+  impactObligatoire?: boolean;
   necessiteMouvementCaisse?: boolean;
   necessiteClient?: boolean;
   agenceId?: number;
