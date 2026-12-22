@@ -35,6 +35,12 @@ pipeline {
         )
 
         booleanParam(
+            name: 'DEPLOY_VPS',
+            defaultValue: false,
+            description: 'Déployer ce build sur le VPS de production après publication Docker'
+        )
+
+        booleanParam(
             name: 'PUSH_DOCKER',
             defaultValue: true,
             description: 'Pousser l\'image Docker sur le registry'
@@ -53,6 +59,22 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+            }
+        }
+
+        stage('Vérifier les paramètres') {
+            steps {
+                script {
+                    if (!(params.NODE_HEAP_MB ==~ /[0-9]+/)) {
+                        error('Mémoire invalide')
+                    }
+                    if (params.DEPLOY_VPS) {
+                        if (!params.PUSH_DOCKER || params.BUILD_CONFIGURATION != 'production') {
+                            error('Déploiement réservé à BUILD_CONFIGURATION=production avec PUSH_DOCKER activé')
+                        }
+                        sh 'test "$(git rev-parse HEAD)" = "$(git rev-parse refs/remotes/origin/main)"'
+                    }
+                }
             }
         }
 
@@ -89,6 +111,18 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to VPS') {
+            when { expression { params.DEPLOY_VPS } }
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'ssh-server-credentials',
+                        keyFileVariable: 'VPS_KEY', usernameVariable: 'VPS_USER')
+                ]) {
+                    sh 'bash ci/send-deploy.sh'
+                }
+            }
+        }
     }
 
     post {
@@ -96,7 +130,7 @@ pipeline {
             echo "Pipeline TONTINE frontend reussi (${DOCKER_IMAGE}:${DOCKER_TAG})"
         }
         failure {
-            echo 'Echec — si le serveur plante (OOM), relancer avec NODE_HEAP_MB=1024'
+            echo 'Échec du pipeline. Vérifier les journaux de la dernière étape.'
         }
         always {
             sh '''
